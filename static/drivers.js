@@ -219,8 +219,20 @@ function renderDriverList() {
     swatch.style.background = '#' + d.team_colour;
 
     const code = document.createElement('span');
-    code.className = 'font-bold text-slate-200';
-    code.textContent = d.acronym;
+    code.className = 'font-bold text-slate-200 uppercase tracking-wide truncate';
+    code.style.fontFamily = '"Arial Narrow", "Roboto Condensed", sans-serif';
+
+    const nameParts = (d.full_name || d.acronym).trim().split(/\s+/);
+
+    const firstName = document.createElement('span');
+    firstName.textContent = nameParts.slice(0, -1).join(' ') +
+    (nameParts.length > 1 ? ' ' : '');
+
+    const lastName = document.createElement('span');
+    lastName.className = 'font-extrabold';
+    lastName.textContent = nameParts[nameParts.length - 1];
+
+    code.append(firstName, lastName);
 
     const team = document.createElement('span');
     team.className = 'text-slate-500';
@@ -292,22 +304,46 @@ async function showTime(t) {
   }
 }
 
+
 async function loadSession() {
   const [driversRes, infoRes] = await Promise.all([
     fetch(`/api/drivers/${sessionKey}`),
     fetch(`/api/session/${sessionKey}`),
   ]);
+
   if (!driversRes.ok || !infoRes.ok) {
     throw new Error('Could not load session data');
   }
+
   drivers = await driversRes.json();
   const info = await infoRes.json();
+
   windowSize = info.window;
   totalTime = info.duration;
   raceStart = info.race_start || 0;
   activateUntil = info.active_until || {};
   sessionStartMs = Date.parse(info.session_start);
+
+  // Session information bar
+  document.getElementById('sessionGrandPrix').textContent =
+    info.meeting_name || 'Unknown Grand Prix';
+
+  document.getElementById('sessionType').textContent =
+    info.session_name || 'Unknown Session';
+
+  document.getElementById('sessionCircuit').textContent =
+    info.circuit_short_name || 'Unknown Circuit';
+
+  document.getElementById('sessionDate').textContent =
+    info.session_start
+      ? new Date(info.session_start).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        })
+      : 'Unknown Date';
 }
+
 
 // Fetch and prepare telemetry for one driver.
 async function loadDriverTelemetry(driverNumber) {
@@ -389,6 +425,92 @@ function telemetryAt(samples, t) {
 
   return sample;
 }
+
+
+function createSpeedChart(samples, currentTime) {
+  const width = 640;
+  const height = 160;
+  const padding = 30;
+  const chartWidth = width - padding * 2;
+  const chartHeight = height - padding * 2;
+
+  const startTime = Math.max(0, currentTime - 30);
+  const endTime = currentTime;
+
+  const visibleSamples = samples.filter(sample =>
+    sample.t >= startTime &&
+    sample.t <= endTime &&
+    Number.isFinite(Number(sample.Speed))
+  );
+
+  const svgNS = 'http://www.w3.org/2000/svg';
+
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('width', '100%');
+  svg.setAttribute('height', height);
+  svg.setAttribute('preserveAspectRatio', 'none');
+
+  // Background grid lines.
+  for (let i = 0; i <= 4; i++) {
+    const y = padding + (chartHeight / 4) * i;
+
+    const line = document.createElementNS(svgNS, 'line');
+    line.setAttribute('x1', padding);
+    line.setAttribute('x2', width - padding);
+    line.setAttribute('y1', y);
+    line.setAttribute('y2', y);
+    line.setAttribute('stroke', '#334155');
+    line.setAttribute('stroke-dasharray', '3 5');
+
+    svg.appendChild(line);
+  }
+
+  if (visibleSamples.length < 2 || endTime <= startTime) {
+    return svg;
+  }
+
+  const maxSpeed = 350;
+
+  const points = visibleSamples.map(sample => {
+    const x =
+      padding +
+      ((sample.t - startTime) / (endTime - startTime)) * chartWidth;
+
+    const y =
+      padding +
+      chartHeight -
+      (Number(sample.Speed) / maxSpeed) * chartHeight;
+
+    return `${x},${y}`;
+  });
+
+  const path = document.createElementNS(svgNS, 'polyline');
+  path.setAttribute('points', points.join(' '));
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', '#e10600');
+  path.setAttribute('stroke-width', '2.5');
+  path.setAttribute('stroke-linejoin', 'round');
+  path.setAttribute('stroke-linecap', 'round');
+
+  svg.appendChild(path);
+
+  // Current playback position.
+  const marker = document.createElementNS(svgNS, 'line');
+  marker.setAttribute('x1', width - padding);
+  marker.setAttribute('x2', width - padding);
+  marker.setAttribute('y1', padding);
+  marker.setAttribute('y2', height - padding);
+  marker.setAttribute('stroke', '#f8fafc');
+  marker.setAttribute('stroke-width', '1');
+  marker.setAttribute('stroke-dasharray', '3 3');
+  marker.setAttribute('opacity', '0.6');
+
+  svg.appendChild(marker);
+
+  return svg;
+}
+
 
 
 // Render the selected driver's telemetry.
@@ -498,7 +620,15 @@ function renderTelemetry(t) {
     grid.appendChild(card);
   }
 
-  telemetryStatsEl.append(heading, grid);
+  const chartSection = document.createElement('div');
+  chartSection.className = 'mt-5';
+  const chartHeading = document.createElement('div');
+  chartHeading.className =
+  'text-xs font-bold text-slate-300 uppercase tracking-wider mb-2';
+  chartHeading.textContent = 'Speed · Last 30 Seconds';
+  const chart = createSpeedChart(samples, t);
+  chartSection.append(chartHeading, chart);
+  telemetryStatsEl.append(heading, grid, chartSection);
 }
 
 slider.addEventListener('input', () => showTime(parseFloat(slider.value)));
@@ -554,7 +684,8 @@ function renderLeaderboard(rows) {
     li.dataset.driver = d.driver_number;
 
     if (isSelected) {
-      li.classList.add('bg-slate-800', 'border', 'border-slate-500');
+      li.style.background = 
+      `linear-gradient(120deg, #${d.team_colour} 0%, #0f172a 100%)`;
     } else {
       li.classList.add('hover:bg-slate-800/70');
     }
@@ -570,19 +701,29 @@ function renderLeaderboard(rows) {
 
     // Leaderboard row
     const pos = document.createElement('span');
-    pos.className = 'w-5 text-right text-slate-500';
+    pos.className = 'w-5 text-right text-slate-300 font-bold';
     pos.textContent = row.position === 99 ? '-' : row.position;
 
     const swatch = document.createElement('span');
-    swatch.className = 'inline-block w-2 h-2 rounded-full';
+    swatch.className = 'inline-block w-1 h-6 rounded-full flex-shrink-0';
     swatch.style.background = '#' + d.team_colour;
 
     const code = document.createElement('span');
-    code.className = 'font-bold text-slate-200';
-    code.textContent = d.acronym;
+    code.className = 'font-normal text-slate-200 uppercase tracking-wide truncate';
+    code.style.fontFamily = '"Arial Narrow", "Roboto Condensed", sans-serif';
+    
+    const nameParts = (d.full_name || d.acronym).split(' ');
+    const firstName = document.createElement('span');
+    firstName.textContent = nameParts.slice(0, -1).join(' ') + ' ';
+
+    const lastName = document.createElement('span');
+    lastName.className = 'font-extrabold';
+    lastName.textContent = nameParts[nameParts.length - 1];
+
+    code.append(firstName, lastName);
 
     const team = document.createElement('span');
-    team.className = 'text-slate-500 text-xs truncate flex-1';
+    team.className = 'text-slate-500 text-xs truncate ml-auto';
     team.textContent = d.team;
 
     const header = document.createElement('div');
@@ -596,9 +737,6 @@ function renderLeaderboard(rows) {
       const profile = document.createElement('div');
       profile.className = 'relative overflow-hidden';
 
-      // Full team-colored gradient
-      profile.style.background =
-        `linear-gradient(120deg, #${d.team_colour} 0%, #0f172a 100%)`;
 
       const content = document.createElement('div');
       content.className = 'flex items-center gap-3 px-3 py-2';
@@ -632,7 +770,6 @@ function renderLeaderboard(rows) {
         img.loading = 'lazy';
 
         content.appendChild(img);
-      profile.appendChild(content);
       li.appendChild(profile);
       }
 
