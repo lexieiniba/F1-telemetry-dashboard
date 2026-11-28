@@ -512,6 +512,79 @@ function createSpeedChart(samples, currentTime) {
 }
 
 
+function createInputChart(samples, currentTime, field, color) {
+  const width = 640;
+  const height = 120;
+  const padding = 30;
+  const chartWidth = width - padding * 2;
+  const chartHeight = height - padding * 2;
+
+  const startTime = Math.max(0, currentTime - 30);
+  const endTime = currentTime;
+
+  const visibleSamples = samples.filter(sample =>
+    sample.t >= startTime &&
+    sample.t <= endTime &&
+    Number.isFinite(Number(sample[field]))
+  );
+
+  const svgNS = 'http://www.w3.org/2000/svg';
+
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('width', '100%');
+  svg.setAttribute('height', height);
+  svg.setAttribute('preserveAspectRatio', 'none');
+
+  // Horizontal grid lines.
+  for (let i = 0; i <= 2; i++) {
+    const y = padding + (chartHeight / 2) * i;
+
+    const line = document.createElementNS(svgNS, 'line');
+    line.setAttribute('x1', padding);
+    line.setAttribute('x2', width - padding);
+    line.setAttribute('y1', y);
+    line.setAttribute('y2', y);
+    line.setAttribute('stroke', '#334155');
+    line.setAttribute('stroke-dasharray', '3 5');
+
+    svg.appendChild(line);
+  }
+
+  if (visibleSamples.length < 2 || endTime <= startTime) {
+    return svg;
+  }
+
+  const points = visibleSamples.map(sample => {
+    const x =
+      padding +
+      ((sample.t - startTime) / (endTime - startTime)) * chartWidth;
+
+    const value = Math.max(0, Math.min(100, Number(sample[field])));
+
+    const y =
+      padding +
+      chartHeight -
+      (value / 100) * chartHeight;
+
+    return `${x},${y}`;
+  });
+
+  const path = document.createElementNS(svgNS, 'polyline');
+  path.setAttribute('points', points.join(' '));
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', color);
+  path.setAttribute('stroke-width', '2.5');
+  path.setAttribute('stroke-linejoin', 'round');
+  path.setAttribute('stroke-linecap', 'round');
+
+  svg.appendChild(path);
+
+  return svg;
+}
+
+
+
 
 // Render the selected driver's telemetry.
 function renderTelemetry(t) {
@@ -626,9 +699,56 @@ function renderTelemetry(t) {
   chartHeading.className =
   'text-xs font-bold text-slate-300 uppercase tracking-wider mb-2';
   chartHeading.textContent = 'Speed · Last 30 Seconds';
-  const chart = createSpeedChart(samples, t);
-  chartSection.append(chartHeading, chart);
-  telemetryStatsEl.append(heading, grid, chartSection);
+
+  const speedChart = createSpeedChart(samples, t);
+  
+  chartSection.append(chartHeading, speedChart);
+
+  // Throttle chart
+  const throttleSection = document.createElement('div');
+  throttleSection.className = "mt-4";
+
+  const throttleHeading = document.createElement('div');
+  throttleHeading.className = 
+    'text-xs font-bold text-slate-300 uppercase tracking-wider mb-2';
+  throttleHeading.textcontent = 'Throttle';
+
+  const throttleChart = createInputChart(
+    samples, 
+    t,
+    'Throttle',
+    '#22c55e'
+  );
+  
+  throttleSection.append(throttleHeading, throttleChart);
+
+  // Brake chart
+  const brakeSection = document.createElement('div');
+  brakeSection.className = 'mt-4';
+
+  const brakeHeading = document.createElement('div');
+  brakeHeading.className = 
+    'text-xs font-bold text-slate-300 uppercase tracking-wider mb-2';
+  brakeHeading.textcontent = 'Brake';
+
+  const brakeChart = createInputChart(
+  samples.map(sample => ({
+    ...sample,
+    Brake: Number(sample.Brake) > 0 ? 100 : 0
+  })),
+  t,
+  'Brake',
+  '#ef4444'
+);
+
+  brakeSection.append(brakeHeading, brakeChart);
+  telemetryStatsEl.append(
+    heading,
+    grid,
+    chartSection,
+    throttleSection,
+    brakeSection
+);
 }
 
 slider.addEventListener('input', () => showTime(parseFloat(slider.value)));
