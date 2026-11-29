@@ -23,18 +23,18 @@ def get_dashboard_html(session_key: int) -> str:
             <header class="mb-5 pb-4 border-b border-slate-900 flex justify-between items-baseline">
 
                 <div>
-                    <h1 class="text-sm font-bold font-mono tracking-wider text-slate-200 uppercase">
+                    <h1 class="text-sm font-bold tracking-wider text-slate-200 uppercase">
                         Circuit Geometry & Telemetry Visualizer
                     </h1>
 
-                    <p class="text-xs font-mono text-slate-600 mt-1">
+                    <p class="text-xs text-slate-600 mt-1">
                         Session Key: {session_key}
                     </p>
                 </div>
 
                 <a
                     href="/"
-                    class="text-xs font-mono text-cyan-400 hover:underline"
+                    class="text-xs text-white hover:underline"
                 >
                     &larr; Back to Sessions
                 </a>
@@ -152,18 +152,18 @@ def get_dashboard_html(session_key: int) -> str:
 
 
                         <!-- Playback Controls -->
-                        <div class="w-full mt-4 flex items-center gap-3 text-xs font-mono text-slate-400">
+                        <div class="w-full mt-4 flex items-center gap-3 text-xs text-slate-400">
 
                             <button
                                 id="playBtn"
-                                class="w-16 px-2 py-1 rounded border border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
+                                class="w-16 h-8 rounded-md bg-[#E10600]/40 text-white font-bold tracking-wide hover:bg-[#b80500] transition-colors"
                             >
                                 Play
                             </button>
 
                             <span
                                 id="timeLabel"
-                                class="w-14"
+                                class="w-14 text-center tabular-nums text-slate-300"
                             >
                                 0:00
                             </span>
@@ -175,12 +175,12 @@ def get_dashboard_html(session_key: int) -> str:
                                 max="120"
                                 step="0.5"
                                 value="0"
-                                class="flex-1 min-w-0"
+                                class="flex-1 min-w-[100px] accent-[#E10600] cursor-pointer"
                             >
 
                             <select
                                 id="speedSelect"
-                                class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200"
+                                class="h-8 bg-[#17191d] border border-slate-700 rounded-md px-3 text-slate-200 outline-none focus:border-[#E10600]/40 transition-colors"
                             >
                                 <option value="0.5">0.5x</option>
                                 <option value="1">1x</option>

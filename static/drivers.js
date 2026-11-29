@@ -397,6 +397,21 @@ sessionLaps = lapsRes.ok
   sessionIntervals = intervalsRes.ok
     ? await intervalsRes.json()
     : [];
+
+  
+  // Automatically select the session leader on page load
+  const topDriver = Object.values(resultsByDriver)
+    .filter(result => result.position != null)
+    .sort((a, b) => a.position - b.position)[0];
+
+  selectedDriverNumber =
+    topDriver?.driver_number ?? drivers[0]?.driver_number ?? null;
+
+  if (selectedDriverNumber !== null) {
+    await loadDriverTelemetry(selectedDriverNumber);
+  }
+
+    
 }
 
 function getDriverTyre(driverNumber, time) {
