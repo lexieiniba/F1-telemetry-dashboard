@@ -10,13 +10,12 @@ def get_dashboard_html(session_key: int) -> str:
 
         <script src="https://cdn.tailwindcss.com"></script>
 
-        <link
-            rel="stylesheet"
-            href="/static/css/dashboard.css"
-        >
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     </head>
 
-    <body class="bg-[#0C0C0A] text-slate-100 font-sans min-h-screen p-4 md:p-6">
+    <body class="bg-[#0C0C0A] text-slate-100 font-['Chakra_Petch'] min-h-screen p-4 md:p-6">
 
         <div class="max-w-7xl mx-auto">
 

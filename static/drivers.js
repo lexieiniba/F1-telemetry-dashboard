@@ -1039,47 +1039,59 @@ function renderLeaderboard(rows) {
       const profile = document.createElement('div');
       profile.className = 'relative overflow-hidden';
 
+      // Driver identity and photo
       const content = document.createElement('div');
-      content.className = 'flex items-center gap-3 px-3 py-2';
+      content.className = 'flex items-center justify-between px-3 py-1';
 
-      // Driver information
       const info = document.createElement('div');
-      info.className = 'min-w-0 flex-1';
+      info.className = 'flex items-center gap-2';
 
-      const number = document.createElement('div');
-      number.className = 'text-xs text-slate-300 font-semibold';
+      const number = document.createElement('span');
+      number.className = 'text-xs text-white/80 font-semibold';
       number.textContent = `CAR ${d.driver_number}`;
 
-      const name = document.createElement('div');
-      name.className =
-        'text-sm font-extrabold text-white leading-tight mt-1 break-words';
-      name.textContent = d.full_name || d.acronym;
-
-      const teamName = document.createElement('div');
-      teamName.className = 'text-xs text-slate-300 mt-1';
+      const teamName = document.createElement('span');
+      teamName.className = 'text-xs text-white/70';
       teamName.textContent = d.team;
 
-      info.append(number, name, teamName);
+      info.append(number, teamName);
       content.appendChild(info);
 
-      // Driver photo
       if (d.headshot_url) {
         const img = document.createElement('img');
         img.src = d.headshot_url;
         img.alt = d.full_name || d.acronym;
         img.className = 'w-[72px] h-[72px] object-contain flex-shrink-0';
         img.loading = 'lazy';
-
         content.appendChild(img);
       }
 
-      // Driver statistics
+      // Four statistics in one row
       const stats = document.createElement('div');
-      stats.className = 'grid grid-cols-2 gap-2 px-2 pb-2';
+      stats.className = 'grid grid-cols-4 gap-1 px-1.5 pb-2';
 
-      const resultStatus = result?.dsq ? 'Disqualified'
-        : result?.dns ? 'Did not start'
-        : result?.dnf ? 'Did not finish'
+      function createStat(label, value) {
+        const stat = document.createElement('div');
+        stat.className = 'bg-black/20 rounded-md px-1.5 py-1.5 min-w-0';
+
+        const statLabel = document.createElement('div');
+        statLabel.className =
+          'text-[7px] text-white/60 uppercase tracking-wide truncate';
+        statLabel.textContent = label;
+
+        const statValue = document.createElement('div');
+        statValue.className =
+          'text-[9px] font-bold text-white mt-1 truncate tabular-nums';
+        statValue.textContent = value;
+        statValue.title = value;
+
+        stat.append(statLabel, statValue);
+        return stat;
+      }
+
+      const resultStatus = result?.dsq ? 'DSQ'
+        : result?.dns ? 'DNS'
+        : result?.dnf ? 'DNF'
         : result?.position != null ? `P${result.position}`
         : 'Unclassified';
 
@@ -1093,75 +1105,26 @@ function renderLeaderboard(rows) {
           : result.gap_to_leader;
       }
 
-      const statusStat = document.createElement('div');
-      statusStat.className = 'bg-black/20 rounded-lg p-2';
+      const currentGap =
+        getDriverGapToLeader(d.driver_number, playTime) ?? '—';
 
-      const statusLabel = document.createElement('div');
-      statusLabel.className =
-        'text-[9px] text-slate-400 uppercase tracking-wider';
-      statusLabel.textContent = 'Final Status';
-
-      const statusValue = document.createElement('div');
-      statusValue.className = 'text-sm font-bold text-white';
-      statusValue.textContent = resultStatus;
-
-      const gapStat = document.createElement('div');
-      gapStat.className = 'bg-black/20 rounded-lg p-2';
-
-      const gapLabel = document.createElement('div');
-      gapLabel.className =
-        'text-[9px] text-slate-400 uppercase tracking-wider';
-      gapLabel.textContent = 'Finish Gap';
-
-      const gapValue = document.createElement('div');
-      gapValue.className = 'text-sm font-bold text-white';
-      gapValue.textContent = finishGap;
-
-      statusStat.append(statusLabel, statusValue);
-      gapStat.append(gapLabel, gapValue);
-      stats.append(statusStat, gapStat);
-
-      // Current gap to leader at playback time
-      const currentGap = getDriverGapToLeader(d.driver_number, playTime);
-
-      const currentGapStat = document.createElement('div');
-      currentGapStat.className = 'bg-black/20 rounded-lg p-2';
-
-      const currentGapLabel = document.createElement('div');
-      currentGapLabel.className =
-        'text-[9px] text-slate-400 uppercase tracking-wider';
-      currentGapLabel.textContent = 'Gap to Leader';
-
-      const currentGapValue = document.createElement('div');
-      currentGapValue.className = 'text-sm font-bold text-white';
-      currentGapValue.textContent = currentGap ?? 'No data';
-
-      currentGapStat.append(currentGapLabel, currentGapValue);
-      stats.appendChild(currentGapStat);
-
-      // Current tyre information at the selected playback time
       const tyre = getDriverTyre(d.driver_number, playTime);
 
-      const tyreStat = document.createElement('div');
-      tyreStat.className = 'bg-black/20 rounded-lg p-2';
-
-      const tyreLabel = document.createElement('div');
-      tyreLabel.className =
-        'w-[18px] h-[18px] flex items-center justify-center text-[9px] font-bold rounded';
-      tyreLabel.textContent = 'Current Tyre';
-
-      const tyreValue = document.createElement('div');
-      tyreValue.className = 'text-sm font-bold text-white';
-      tyreValue.textContent = tyre
-        ? `${tyre.compound} · ${tyre.tyreAge} LAPS`
+      const tyreText = tyre
+        ? `${tyre.compound} · ${tyre.tyreAge}L`
         : 'No data';
 
-      tyreStat.append(tyreLabel, tyreValue);
-      stats.appendChild(tyreStat);
+      stats.append(
+        createStat('Status', resultStatus),
+        createStat('Finish Gap', finishGap),
+        createStat('Live Gap', currentGap),
+        createStat('Tyre', tyreText)
+      );
 
       profile.append(content, stats);
       li.appendChild(profile);
     }
+
 
     driverListEl.appendChild(li);
   }
