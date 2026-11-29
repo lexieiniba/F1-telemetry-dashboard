@@ -194,6 +194,114 @@ def get_session_results(session_key: int):
     return results
 
 
+def get_session_stints(session_key: int):
+    cache_name = f"stints_{session_key}"
+    cached = load_json(cache_name)
+    if cached:
+        return cached
+
+    url = f"{OPENF1_BASE}/stints?session_key={session_key}"
+    raw = fetch_json(url)
+
+    stints = [
+        {
+            "driver_number": row.get("driver_number"),
+            "stint_number": row.get("stint_number"),
+            "lap_start": row.get("lap_start"),
+            "lap_end": row.get("lap_end"),
+            "compound": row.get("compound"),
+            "tyre_age_at_start": row.get("tyre_age_at_start"),
+        }
+        for row in raw
+        if row.get("driver_number") is not None
+    ]
+
+    if stints:
+        save_json(cache_name, stints)
+
+    return stints
+
+
+def get_session_laps(session_key: int):
+    cache_name = f"laps_{session_key}"
+    cached = load_json(cache_name)
+    if cached:
+        return cached
+
+    session = load_session(session_key=session_key)
+    start = pd.Timestamp(session["date_start"])
+
+    url = f"{OPENF1_BASE}/laps?session_key={session_key}"
+    raw = fetch_json(url)
+
+    laps = []
+
+    for row in raw:
+        if (
+            row.get("driver_number") is None
+            or row.get("lap_number") is None
+            or row.get("date_start") is None
+        ):
+            continue
+
+        seconds = (
+            pd.Timestamp(row["date_start"]) - start
+        ).total_seconds()
+
+        laps.append({
+            "driver_number": row["driver_number"],
+            "lap_number": row["lap_number"],
+            "t": round(seconds, 1),
+        })
+
+    laps.sort(key=lambda row: (row["driver_number"], row["t"]))
+
+    if laps:
+        save_json(cache_name, laps)
+
+    return laps
+
+def get_session_intervals(session_key: int):
+    cache_name = f"intervals_{session_key}"
+    cached = load_json(cache_name)
+    if cached:
+        return cached
+
+    session = load_session(session_key=session_key)
+    start = pd.Timestamp(session["date_start"])
+
+    url = f"{OPENF1_BASE}/intervals?session_key={session_key}"
+    raw = fetch_json(url)
+
+    intervals = []
+
+    for row in raw:
+        if (
+            row.get("driver_number") is None
+            or row.get("date") is None
+        ):
+            continue
+
+        seconds = (
+            pd.Timestamp(row["date"]) - start
+        ).total_seconds()
+
+        intervals.append({
+            "driver_number": row["driver_number"],
+            "t": round(seconds, 1),
+            "gap_to_leader": row.get("gap_to_leader"),
+        })
+
+    intervals.sort(
+        key=lambda row: (row["driver_number"], row["t"])
+    )
+
+    if intervals:
+        save_json(cache_name, intervals)
+
+    return intervals
+
+
 def get_starting_grid(session_key: int):
     cache_name = f"starting_grid_{session_key}"
     cached = load_json(cache_name)

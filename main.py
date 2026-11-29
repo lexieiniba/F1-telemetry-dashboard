@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException, Request, Query
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from src.f1_data import  get_available_sessions, get_session_drivers, get_driver_locations_window, get_session_duration, WINDOW_SECONDS, get_session_positions, get_race_start, get_driver_activity, OpenF1Unavailable, DataNotFound, load_driver_telemetry, load_session, get_circuit_geometry, get_session_results
+from src.f1_data import  get_available_sessions, get_session_drivers, get_driver_locations_window, get_session_duration, WINDOW_SECONDS, get_session_positions, get_race_start, get_driver_activity, OpenF1Unavailable, DataNotFound, load_driver_telemetry, load_session, get_circuit_geometry, get_session_results, get_session_stints, get_session_laps, get_session_intervals
 from src.interfaces.race_selection import get_races_html
 from src.interfaces.dashboard import get_dashboard_html
 import traceback
@@ -87,6 +87,27 @@ def results_endpoint(session_key: int):
     except Exception as e:
         raise to_http_error(e)
 
+@app.get("/api/stints/{session_key}")
+def stints_endpoint(session_key: int):
+    try:
+        return get_session_stints(session_key)
+    except Exception as e:
+        raise to_http_error(e)
+
+
+@app.get("/api/laps/{session_key}")
+def laps_endpoint(session_key: int):
+    try:
+        return get_session_laps(session_key)
+    except Exception as e:
+        raise to_http_error(e)
+
+@app.get("/api/intervals/{session_key}")
+def intervals_endpoint(session_key: int):
+    try:
+        return get_session_intervals(session_key)
+    except Exception as e:
+        raise to_http_error(e)
 
 @app.get("/api/telemetry/{session_key}/{driver_number}")
 def telemetry_endpoint(session_key: int, driver_number: int):

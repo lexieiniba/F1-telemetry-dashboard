@@ -14,7 +14,11 @@ let lastTelemetryRenderKey = null;
 
 let drivers = [];
 let locations = {};   
-let resultsByDriver = {}
+let resultsByDriver = {};
+
+let sessionStints = [];
+let sessionLaps = [];
+let sessionIntervals = [];
 
 // The race is loaded in chunks ("windows") of windowSize seconds, only when needed.
 let windowSize = 120;               // seconds per chunk
@@ -237,9 +241,25 @@ function renderDriverList() {
 
     code.append(firstName, lastName);
 
-    const team = document.createElement('span');
-    team.className = 'text-slate-500';
-    team.textContent = d.team;
+    // Current tyre compound
+const tyre = getDriverTyre(d.driver_number, playTime);
+const compound = tyre?.compound || '';
+
+const tyreLabel = document.createElement('span');
+tyreLabel.className =
+  'text-[9px] font-bold rounded px-1.5 py-1 flex-shrink-0';
+
+const tyreStyles = {
+  SOFT: 'text-red-400 bg-red-400/10',
+  MEDIUM: 'text-yellow-400 bg-yellow-400/10',
+  HARD: 'text-slate-200 bg-slate-400/10',
+  INTERMEDIATE: 'text-green-400 bg-green-400/10',
+  WET: 'text-blue-400 bg-blue-400/10',
+};
+
+const team = document.createElement('span');
+team.className = 'text-slate-500 text-xs truncate ml-auto';
+team.textContent = d.team;
 
     li.append(swatch, code, team);
     driverListEl.appendChild(li);
@@ -334,6 +354,18 @@ async function loadSession() {
     );
   }
 
+  // Load tyre stint and lap data
+const stintsRes = await fetch(`/api/stints/${sessionKey}`);
+const lapsRes = await fetch(`/api/laps/${sessionKey}`);
+
+sessionStints = stintsRes.ok
+  ? await stintsRes.json()
+  : [];
+
+sessionLaps = lapsRes.ok
+  ? await lapsRes.json()
+  : [];
+
   windowSize = info.window;
   totalTime = info.duration;
   raceStart = info.race_start || 0;
@@ -358,9 +390,80 @@ async function loadSession() {
           year: 'numeric',
         })
       : 'Unknown Date';
+
+  // Load gap-to-leader data
+  const intervalsRes = await fetch(`/api/intervals/${sessionKey}`);
+
+  sessionIntervals = intervalsRes.ok
+    ? await intervalsRes.json()
+    : [];
 }
 
+function getDriverTyre(driverNumber, time) {
+  const driverLaps = sessionLaps.filter(
+    lap => String(lap.driver_number) === String(driverNumber)
+  );
 
+  // Find the latest lap that started before the selected time
+  let currentLap = null;
+
+  for (const lap of driverLaps) {
+    if (lap.t <= time) {
+      currentLap = lap.lap_number;
+    } else {
+      break;
+    }
+  }
+
+  if (currentLap === null) return null;
+
+  const stint = sessionStints.find(stint =>
+    String(stint.driver_number) === String(driverNumber) &&
+    currentLap >= stint.lap_start &&
+    (stint.lap_end === null || currentLap <= stint.lap_end)
+  );
+
+  if (!stint) return null;
+
+  return {
+    compound: stint.compound,
+    stintNumber: stint.stint_number,
+    tyreAge: stint.tyre_age_at_start + (currentLap - stint.lap_start)
+  };
+}
+
+function getDriverGapToLeader(driverNumber, time) {
+  const driverIntervals = sessionIntervals.filter(
+    row => String(row.driver_number) === String(driverNumber)
+  );
+
+  let currentInterval = null;
+
+  for (const row of driverIntervals) {
+    if (row.t <= time) {
+      currentInterval = row;
+    } else {
+      break;
+    }
+  }
+
+  // Don't display outdated interval data
+  if (!currentInterval || time - currentInterval.t > 10) {
+    return null;
+  }
+
+  const gap = currentInterval.gap_to_leader;
+
+  if (gap === null || gap === undefined) {
+    return null;
+  }
+
+  if (typeof gap === 'number') {
+    return gap === 0 ? 'Leader' : `+${gap.toFixed(3)}s`;
+  }
+
+  return gap;
+}
 
 // Fetch and prepare telemetry for one driver.
 async function loadDriverTelemetry(driverNumber) {
@@ -837,25 +940,27 @@ function renderLeaderboard(rows) {
       renderTelemetry(playTime);
     });
 
+    
     // Leaderboard row
     const pos = document.createElement('span');
-    pos.className = 'w-5 text-right text-slate-300 font-bold';
+    pos.className = 'w-5 text-right text-slate-400 text-xs font-bold flex-shrink-0';
     pos.textContent = row.position === 99 ? '-' : row.position;
 
     const swatch = document.createElement('span');
-    swatch.className = 'inline-block w-1 h-6 rounded-full flex-shrink-0';
+    swatch.className = 'inline-block w-1 h-5 rounded-full flex-shrink-0';
     swatch.style.background = '#' + d.team_colour;
 
     const code = document.createElement('span');
     code.className =
-      'font-normal text-slate-200 uppercase tracking-wide truncate';
+      'text-xs font-normal text-slate-200 uppercase tracking-wide truncate flex-1 min-w-0';
     code.style.fontFamily =
       '"Arial Narrow", "Roboto Condensed", sans-serif';
 
-    const nameParts = (d.full_name || d.acronym).split(' ');
+    const nameParts = (d.full_name || d.acronym).trim().split(/\s+/);
 
     const firstName = document.createElement('span');
-    firstName.textContent = nameParts.slice(0, -1).join(' ') + ' ';
+    firstName.textContent =
+      nameParts.slice(0, -1).join(' ') + (nameParts.length > 1 ? ' ' : '');
 
     const lastName = document.createElement('span');
     lastName.className = 'font-extrabold';
@@ -863,9 +968,43 @@ function renderLeaderboard(rows) {
 
     code.append(firstName, lastName);
 
-    const team = document.createElement('span');
-    team.className = 'text-slate-500 text-xs truncate ml-auto';
-    team.textContent = d.team;
+    // Current tyre compound
+    const rowTyre = getDriverTyre(d.driver_number, playTime);
+    const compound = rowTyre?.compound || '';
+
+    const tyreLabel = document.createElement('span');
+    tyreLabel.className =
+      'text-[9px] font-bold rounded px-1.5 py-1 flex-shrink-0';
+
+    const tyreStyles = {
+      SOFT: 'text-red-400 bg-red-400/10',
+      MEDIUM: 'text-yellow-400 bg-yellow-400/10',
+      HARD: 'text-slate-200 bg-slate-400/10',
+      INTERMEDIATE: 'text-green-400 bg-green-400/10',
+      WET: 'text-blue-400 bg-blue-400/10',
+    };
+
+    tyreLabel.classList.add(
+      ...(tyreStyles[compound] || 'text-slate-400 bg-slate-400/10').split(' ')
+    );
+
+    const tyreAbbreviations = {
+      SOFT: 'S',
+      MEDIUM: 'M',
+      HARD: 'H',
+      INTERMEDIATE: 'I',
+      WET: 'W',
+    };
+
+    tyreLabel.textContent = tyreAbbreviations[compound] || '—';
+
+    // Current gap to leader
+    const gap = document.createElement('span');
+    gap.className =
+      'w-full text-right text-[9px] text-slate-400 font-medium tabular-nums';
+
+    gap.textContent =
+      getDriverGapToLeader(d.driver_number, playTime) ?? '—';
 
     // Final classification status
     const status = result?.dsq ? 'DSQ'
@@ -874,19 +1013,26 @@ function renderLeaderboard(rows) {
       : '';
 
     const header = document.createElement('div');
-    header.className = 'flex items-center gap-2 px-2 py-3';
+    header.className =
+      'grid items-center gap-1.5 px-2 py-1.5 min-h-[34px]';
+    header.style.gridTemplateColumns = '18px 3px minmax(0, 1fr) 18px 48px 27px';
 
-    header.append(pos, swatch, code, team);
+    header.append(pos, swatch, code, tyreLabel, gap);
+
+    const statusSlot = document.createElement('span');
+    statusSlot.className = 'flex justify-center';
 
     if (status) {
       const statusLabel = document.createElement('span');
       statusLabel.className =
-        'text-[10px] font-bold text-red-400 bg-red-400/10 px-2 py-1 rounded';
+        'text-[8px] font-bold text-red-400 bg-red-400/10 px-1 py-1 rounded';
       statusLabel.textContent = status;
-      header.appendChild(statusLabel);
+      statusSlot.appendChild(statusLabel);
     }
 
+    header.appendChild(statusSlot);
     li.appendChild(header);
+
 
     // Expanded driver profile
     if (isSelected) {
@@ -974,6 +1120,44 @@ function renderLeaderboard(rows) {
       statusStat.append(statusLabel, statusValue);
       gapStat.append(gapLabel, gapValue);
       stats.append(statusStat, gapStat);
+
+      // Current gap to leader at playback time
+      const currentGap = getDriverGapToLeader(d.driver_number, playTime);
+
+      const currentGapStat = document.createElement('div');
+      currentGapStat.className = 'bg-black/20 rounded-lg p-2';
+
+      const currentGapLabel = document.createElement('div');
+      currentGapLabel.className =
+        'text-[9px] text-slate-400 uppercase tracking-wider';
+      currentGapLabel.textContent = 'Gap to Leader';
+
+      const currentGapValue = document.createElement('div');
+      currentGapValue.className = 'text-sm font-bold text-white';
+      currentGapValue.textContent = currentGap ?? 'No data';
+
+      currentGapStat.append(currentGapLabel, currentGapValue);
+      stats.appendChild(currentGapStat);
+
+      // Current tyre information at the selected playback time
+      const tyre = getDriverTyre(d.driver_number, playTime);
+
+      const tyreStat = document.createElement('div');
+      tyreStat.className = 'bg-black/20 rounded-lg p-2';
+
+      const tyreLabel = document.createElement('div');
+      tyreLabel.className =
+        'w-[18px] h-[18px] flex items-center justify-center text-[9px] font-bold rounded';
+      tyreLabel.textContent = 'Current Tyre';
+
+      const tyreValue = document.createElement('div');
+      tyreValue.className = 'text-sm font-bold text-white';
+      tyreValue.textContent = tyre
+        ? `${tyre.compound} · ${tyre.tyreAge} LAPS`
+        : 'No data';
+
+      tyreStat.append(tyreLabel, tyreValue);
+      stats.appendChild(tyreStat);
 
       profile.append(content, stats);
       li.appendChild(profile);
