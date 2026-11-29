@@ -164,6 +164,60 @@ def get_session_positions(session_key: int):
         save_json(cache_name, changes)
     return changes
 
+
+def get_session_results(session_key: int):
+    cache_name = f"results_{session_key}"
+    cached = load_json(cache_name)
+    if cached:
+        return cached
+
+    url = f"{OPENF1_BASE}/session_result?session_key={session_key}"
+    raw = fetch_json(url)
+
+    results = [
+        {
+            "driver_number": row.get("driver_number"),
+            "position": row.get("position"),
+            "dnf": row.get("dnf", False),
+            "dns": row.get("dns", False),
+            "dsq": row.get("dsq", False),
+            "gap_to_leader": row.get("gap_to_leader"),
+            "number_of_laps": row.get("number_of_laps"),
+        }
+        for row in raw
+        if row.get("driver_number") is not None
+    ]
+
+    if results:
+        save_json(cache_name, results)
+
+    return results
+
+
+def get_starting_grid(session_key: int):
+    cache_name = f"starting_grid_{session_key}"
+    cached = load_json(cache_name)
+    if cached:
+        return cached
+
+    url = f"{OPENF1_BASE}/starting_grid?session_key={session_key}"
+    raw = fetch_json(url)
+
+    grid = [
+        {
+            "driver_number": row.get("driver_number"),
+            "position": row.get("position"),
+        }
+        for row in raw
+        if row.get("driver_number") is not None
+    ]
+
+    if grid:
+        save_json(cache_name, grid)
+
+    return grid
+
+
 def get_race_start(session_key: int, allow_api: bool = True) -> float:
     # Seconds after the session start when the race itself begins (lap 1 starts at lights out).
     # The session starts earlier, with the formation lap. Take the middle lap-1 start time

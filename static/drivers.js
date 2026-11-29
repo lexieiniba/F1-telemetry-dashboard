@@ -14,6 +14,7 @@ let lastTelemetryRenderKey = null;
 
 let drivers = [];
 let locations = {};   
+let resultsByDriver = {}
 
 // The race is loaded in chunks ("windows") of windowSize seconds, only when needed.
 let windowSize = 120;               // seconds per chunk
@@ -142,6 +143,8 @@ function renderCircuitGeometry() {
   }
 
   ctx.closePath();
+  ctx.save();
+
 
   ctx.strokeStyle = '#94a3b8';
   ctx.lineWidth = 4;
@@ -305,11 +308,11 @@ async function showTime(t) {
 }
 
 
+
 async function loadSession() {
-  const [driversRes, infoRes] = await Promise.all([
-    fetch(`/api/drivers/${sessionKey}`),
-    fetch(`/api/session/${sessionKey}`),
-  ]);
+  const driversRes = await fetch(`/api/drivers/${sessionKey}`);
+  const infoRes = await fetch(`/api/session/${sessionKey}`);
+  const resultsRes = await fetch(`/api/results/${sessionKey}`);
 
   if (!driversRes.ok || !infoRes.ok) {
     throw new Error('Could not load session data');
@@ -317,6 +320,19 @@ async function loadSession() {
 
   drivers = await driversRes.json();
   const info = await infoRes.json();
+
+  resultsByDriver = {};
+
+  if (resultsRes.ok) {
+    const results = await resultsRes.json();
+
+    resultsByDriver = Object.fromEntries(
+      results.map(result => [
+        String(result.driver_number),
+        result
+      ])
+    );
+  }
 
   windowSize = info.window;
   totalTime = info.duration;
@@ -343,6 +359,7 @@ async function loadSession() {
         })
       : 'Unknown Date';
 }
+
 
 
 // Fetch and prepare telemetry for one driver.
@@ -794,6 +811,7 @@ function renderLeaderboard(rows) {
 
   for (const row of rows) {
     const d = row.driver;
+    const result = resultsByDriver[String(d.driver_number)];
 
     const isSelected =
       String(d.driver_number) === String(selectedDriverNumber);
@@ -804,8 +822,8 @@ function renderLeaderboard(rows) {
     li.dataset.driver = d.driver_number;
 
     if (isSelected) {
-      li.style.background = 
-      `linear-gradient(120deg, #${d.team_colour} 0%, #0f172a 100%)`;
+      li.style.background =
+        `linear-gradient(120deg, #${d.team_colour} 0%, #0f172a 100%)`;
     } else {
       li.classList.add('hover:bg-slate-800/70');
     }
@@ -829,10 +847,13 @@ function renderLeaderboard(rows) {
     swatch.style.background = '#' + d.team_colour;
 
     const code = document.createElement('span');
-    code.className = 'font-normal text-slate-200 uppercase tracking-wide truncate';
-    code.style.fontFamily = '"Arial Narrow", "Roboto Condensed", sans-serif';
-    
+    code.className =
+      'font-normal text-slate-200 uppercase tracking-wide truncate';
+    code.style.fontFamily =
+      '"Arial Narrow", "Roboto Condensed", sans-serif';
+
     const nameParts = (d.full_name || d.acronym).split(' ');
+
     const firstName = document.createElement('span');
     firstName.textContent = nameParts.slice(0, -1).join(' ') + ' ';
 
@@ -846,17 +867,31 @@ function renderLeaderboard(rows) {
     team.className = 'text-slate-500 text-xs truncate ml-auto';
     team.textContent = d.team;
 
+    // Final classification status
+    const status = result?.dsq ? 'DSQ'
+      : result?.dns ? 'DNS'
+      : result?.dnf ? 'DNF'
+      : '';
+
     const header = document.createElement('div');
     header.className = 'flex items-center gap-2 px-2 py-3';
 
     header.append(pos, swatch, code, team);
+
+    if (status) {
+      const statusLabel = document.createElement('span');
+      statusLabel.className =
+        'text-[10px] font-bold text-red-400 bg-red-400/10 px-2 py-1 rounded';
+      statusLabel.textContent = status;
+      header.appendChild(statusLabel);
+    }
+
     li.appendChild(header);
 
     // Expanded driver profile
     if (isSelected) {
       const profile = document.createElement('div');
       profile.className = 'relative overflow-hidden';
-
 
       const content = document.createElement('div');
       content.className = 'flex items-center gap-3 px-3 py-2';
@@ -870,7 +905,8 @@ function renderLeaderboard(rows) {
       number.textContent = `CAR ${d.driver_number}`;
 
       const name = document.createElement('div');
-      name.className = 'text-sm font-extrabold text-white leading-tight mt-1 break-words';
+      name.className =
+        'text-sm font-extrabold text-white leading-tight mt-1 break-words';
       name.textContent = d.full_name || d.acronym;
 
       const teamName = document.createElement('div');
@@ -880,51 +916,64 @@ function renderLeaderboard(rows) {
       info.append(number, name, teamName);
       content.appendChild(info);
 
-      // Actual driver photo — no box or container
+      // Driver photo
       if (d.headshot_url) {
         const img = document.createElement('img');
         img.src = d.headshot_url;
         img.alt = d.full_name || d.acronym;
-        img.className =
-          'w-[72px] h-[72px] object-contain flex-shrink-0';
+        img.className = 'w-[72px] h-[72px] object-contain flex-shrink-0';
         img.loading = 'lazy';
 
         content.appendChild(img);
-      li.appendChild(profile);
       }
 
       // Driver statistics
       const stats = document.createElement('div');
       stats.className = 'grid grid-cols-2 gap-2 px-2 pb-2';
 
-      const positionStat = document.createElement('div');
-      positionStat.className = 'bg-black/20 rounded-lg p-2';
+      const resultStatus = result?.dsq ? 'Disqualified'
+        : result?.dns ? 'Did not start'
+        : result?.dnf ? 'Did not finish'
+        : result?.position != null ? `P${result.position}`
+        : 'Unclassified';
 
-      const positionLabel = document.createElement('div');
-      positionLabel.className =
+      let finishGap = '—';
+
+      if (result?.gap_to_leader === 0) {
+        finishGap = 'Leader';
+      } else if (result?.gap_to_leader != null) {
+        finishGap = typeof result.gap_to_leader === 'number'
+          ? `+${result.gap_to_leader.toFixed(3)}s`
+          : result.gap_to_leader;
+      }
+
+      const statusStat = document.createElement('div');
+      statusStat.className = 'bg-black/20 rounded-lg p-2';
+
+      const statusLabel = document.createElement('div');
+      statusLabel.className =
         'text-[9px] text-slate-400 uppercase tracking-wider';
-      positionLabel.textContent = 'Position';
+      statusLabel.textContent = 'Final Status';
 
-      const positionValue = document.createElement('div');
-      positionValue.className = 'text-sm font-bold text-white';
-      positionValue.textContent =
-        row.position === 99 ? '-' : `P${row.position}`;
+      const statusValue = document.createElement('div');
+      statusValue.className = 'text-sm font-bold text-white';
+      statusValue.textContent = resultStatus;
 
-      const numberStat = document.createElement('div');
-      numberStat.className = 'bg-black/20 rounded-lg p-2';
+      const gapStat = document.createElement('div');
+      gapStat.className = 'bg-black/20 rounded-lg p-2';
 
-      const numberLabel = document.createElement('div');
-      numberLabel.className =
+      const gapLabel = document.createElement('div');
+      gapLabel.className =
         'text-[9px] text-slate-400 uppercase tracking-wider';
-      numberLabel.textContent = 'Driver Number';
+      gapLabel.textContent = 'Finish Gap';
 
-      const numberValue = document.createElement('div');
-      numberValue.className = 'text-sm font-bold text-white';
-      numberValue.textContent = `#${d.driver_number}`;
+      const gapValue = document.createElement('div');
+      gapValue.className = 'text-sm font-bold text-white';
+      gapValue.textContent = finishGap;
 
-      positionStat.append(positionLabel, positionValue);
-      numberStat.append(numberLabel, numberValue);
-      stats.append(positionStat, numberStat);
+      statusStat.append(statusLabel, statusValue);
+      gapStat.append(gapLabel, gapValue);
+      stats.append(statusStat, gapStat);
 
       profile.append(content, stats);
       li.appendChild(profile);

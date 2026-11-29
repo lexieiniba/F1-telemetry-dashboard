@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException, Request, Query
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from src.f1_data import  get_available_sessions, get_session_drivers, get_driver_locations_window, get_session_duration, WINDOW_SECONDS, get_session_positions, get_race_start, get_driver_activity, OpenF1Unavailable, DataNotFound, load_driver_telemetry, load_session, get_circuit_geometry
+from src.f1_data import  get_available_sessions, get_session_drivers, get_driver_locations_window, get_session_duration, WINDOW_SECONDS, get_session_positions, get_race_start, get_driver_activity, OpenF1Unavailable, DataNotFound, load_driver_telemetry, load_session, get_circuit_geometry, get_session_results
 from src.interfaces.race_selection import get_races_html
 from src.interfaces.dashboard import get_dashboard_html
 import traceback
@@ -77,6 +77,13 @@ def session_endpoint(session_key: int):
 def positions_endpoint(session_key: int):
     try:
         return get_session_positions(session_key)
+    except Exception as e:
+        raise to_http_error(e)
+
+@app.get("/api/results/{session_key}")
+def results_endpoint(session_key: int):
+    try:
+        return get_session_results(session_key)
     except Exception as e:
         raise to_http_error(e)
 
