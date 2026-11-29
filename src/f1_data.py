@@ -53,15 +53,6 @@ def fetch_json(url: str):
 
 
 
-def get_available_sessions(season: int):
-    # Save the list of season's races
-    # Raises OpenF1Unavailable if OpenF1 is locked or down.
-
-    url = f"https://api.openf1.org/v1/sessions?year={season}&session_name=Race"
-    sessions = fetch_json(url)
-    if sessions:
-        save_json(f"sessions_{season}", sessions)
-    return sessions
 
 def load_season_sessions(season: int):
     return load_json(f"sessions_{season}") or []
@@ -73,10 +64,12 @@ def get_available_sessions(season: int | None = None):
     url = f"https://api.openf1.org/v1/sessions?year={season}&session_name=Race"
 
     try:
-        return fetch_json(url)
+        sessions = fetch_json(url)
+        if sessions:
+            save_json(f"sessions_{season}", sessions)
+            return sessions
     except Exception as e:
-        print(f"Error fetching sessions: {e}")
-    return []
+        return load_json(f"sessions_{season}") or []
 
 def load_session(grand_prix: str | int = None, session_type: str = None, year: int = None, session_key: int = None):
     # Look up a session either by session_key, or by country + session type + year
@@ -101,60 +94,25 @@ def load_session(grand_prix: str | int = None, session_type: str = None, year: i
     if not data:
         raise ValueError(f"No session found for {year} {grand_prix} {session_type}")
 
+    session = data[0]
+    # Add meeting information
+    meeting_key = session.get("meeting_key")
+
+    if meeting_key is not None:
+        try:
+            meeting_data = fetch_json(
+                f"{OPENF1_BASE}/meetings?meeting_key={meeting_key}"
+            )
+            if meeting_data:
+                session["meeting_name"] = meeting_data[0].get("meeting_name")
+        except Exception as e:
+            print(f"Could not load meeting information: {e}")
+            session["meeting_name"] = None
+
     if session_key is not None:
         save_json(f"session_{session_key}", data[0])
-    return data[0]
+    return session
 
-
-def load_driver_location(session_key: int, driver_number: int, start_time: str = None, end_time: str = None):
-    #fetch location coordinates (X, Y, Z) bounded by timestamps
-    loc_url = f"{OPENF1_BASE}/location?session_key={session_key}&driver_number={driver_number}"
-    if start_time and end_time:
-        loc_url += f"&date>={quote(start_time, safe='')}&date<={quote(end_time, safe='')}"
-
-    raw_data = fetch_json(loc_url)
-    
-    return [
-        {
-            'x': pt.get('x'), 
-            'y': pt.get('y'), 
-            'z': pt.get('z', 0.0),
-            'date': pt.get('date'),
-            'driver_number': driver_number
-        }
-        for pt in raw_data
-        if pt.get('x') is not None and pt.get('y') is not None
-    ]
-
-def get_winning_driver(session_key: int):
-    url = f"{OPENF1_BASE}/position?session_key={session_key}"
-    positions = fetch_json(url)
-    leaders = [p for p in positions if p.get('position') == 1]
-    if not leaders:
-        raise ValueError(f"No position data for session {session_key}, so the winner is unknown")
-    return leaders[-1]['driver_number']
-
-def get_fastest_clean_lap(session_key: int, driver_number: int):
-    laps_url = f"{OPENF1_BASE}/laps?session_key={session_key}&driver_number={driver_number}"
-    laps = fetch_json(laps_url)
-
-    clean = [
-        lap for lap in laps
-        if lap.get('lap_duration') and lap.get('date_start') and not lap.get('is_pit_out_lap')
-    ]
-
-    if not clean:
-        raise ValueError(f"No clean laps found for driver {driver_number}")
-    return min(clean, key=lambda lap: lap['lap_duration'])
-
-def map_circuit_coordinates(session_key: int, driver_number: int | None = None):
-    driver = driver_number if driver_number is not None else get_winning_driver(session_key)
-    
-    lap = get_fastest_clean_lap(session_key, driver)
-    start = pd.Timestamp(lap['date_start'])
-    end = start + pd.Timedelta(seconds=lap["lap_duration"])
-
-    return load_driver_location(session_key, driver, start.isoformat(), end.isoformat())
 
 def get_session_drivers(session_key: int):
     cached = load_json(f"driverinfo_{session_key}")

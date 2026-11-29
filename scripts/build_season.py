@@ -7,7 +7,7 @@ import sys
 import pandas as pd
 
 from scripts.build_race import PAUSE, BuildFailed, build
-from src.f1_data import DataNotFound, OpenF1Unavailable, load_season_sessions, refresh_season_sessions
+from src.f1_data import DataNotFound, OpenF1Unavailable, get_available_sessions
 from src.lib.cache import load_json
 from src.lib.season import get_season
 
@@ -27,14 +27,11 @@ def build_season(season: int, limit: int | None = None, pause: float = PAUSE, no
     now = now if now is not None else pd.Timestamp.now(tz="UTC")
     summary = {"built": [], "failed": [], "already_built": 0, "stopped": False}
 
-    try:
-        sessions = refresh_season_sessions(season)
-    except OpenF1Unavailable as e:
-        print(f"{e}. Try again later (a live session may be in progress).")
+    sessions = get_available_sessions(season)
+    if not sessions:
+        print("Could not get the list of races. OpenF1 may be locked, or have no data for this season.")
         summary["stopped"] = True
         return summary
-    if not sessions:
-        sessions = load_season_sessions(season)
 
     races = finished_races(sessions, now)
     todo = [s for s in races if not is_built(s["session_key"])]

@@ -9,9 +9,13 @@ import sys
 import time
 from urllib.error import HTTPError
 
+
 from src.f1_data import (
     WINDOW_SECONDS,
+    DataNotFound,
+    OpenF1Unavailable,
     build_driver_activity,
+    get_circuit_geometry,
     get_driver_locations_window,
     get_session_drivers,
     get_session_duration,
@@ -19,7 +23,6 @@ from src.f1_data import (
     get_session_positions,
     load_session,
 )
-from src.insights.track_position_window import get_track_visualization_payload
 from src.lib.cache import DATA_DIR, load_json, save_json
 from src.lib.settings import CACHE_DIR
 
@@ -27,22 +30,29 @@ PAUSE = 2.5   # seconds to wait between API requests (the free limit is about 30
 STEP = 3      # keep every 3rd location sample (about one point per second)
 
 
+class BuildFailed(Exception):
+    """One race could not be built, for example because OpenF1 has no data for it.
+    Other races can still be built."""
+
+
 def call_api(label, fn, *args, **kwargs):
-    """Run one API call. Retries when rate limited, stops if OpenF1 is locked."""
+    """Run one API call. Retries when OpenF1 is rate limited or slow.
+    If OpenF1 is locked (401) the error is raised, since retrying will not help."""
     for _ in range(4):
         try:
             return fn(*args, **kwargs)
-        except HTTPError as e:
-            if e.code == 429:
-                print(f"  rate limited on {label}, waiting 30 seconds...")
-                time.sleep(30)
-            elif e.code == 401:
-                print("OpenF1 is locked right now (a live session is in progress). Try again after it ends.")
-                sys.exit(1)
-            elif e.code == 404:
-                return None   # no data for this request
-            else:
+        except DataNotFound as e:
+            raise BuildFailed(str(e)) from e
+        except OpenF1Unavailable as e:
+            if e.status == 401:
                 raise
+            wait = 30 if e.status == 429 else 5
+            print(f"  {e} on {label}, waiting {wait} seconds...")
+            time.sleep(wait)
+        except HTTPError as e:
+            if e.code == 404:
+                return None   # no data for this request
+            raise
     print(f"  giving up on {label} after several tries")
     return None
 
@@ -52,9 +62,8 @@ def build(session_key: int, pause: float = PAUSE):
 
     try:
         session = load_session(session_key=session_key)
-    except ValueError:
-        print("Could not load the session. If the line above says 401, OpenF1 is locked; wait and retry.")
-        sys.exit(1)
+    except DataNotFound as e:
+        raise BuildFailed(str(e)) from e
     save_json(f"session_{session_key}", session)   # make sure the session is saved for copy_to_data
     time.sleep(pause)
 
@@ -67,19 +76,20 @@ def build(session_key: int, pause: float = PAUSE):
     time.sleep(pause)
 
     print("Positions...")
-    call_api("positions", get_session_positions, session_key)
+    positions = call_api("positions", get_session_positions, session_key)
     time.sleep(pause)
+    if not positions:
+        raise BuildFailed("OpenF1 has no position data for this race (it may not have happened yet)")
 
     print("Race start time...")
     call_api("race start", get_race_start, session_key)
     time.sleep(pause)
 
-    print("Track outline...")
-    track = call_api("track", get_track_visualization_payload, session_key)
+    print("Circuit geometry...")
+    geometry = call_api("circuit geometry", get_circuit_geometry, session_key)
     time.sleep(pause)
-    if not track or not track.get("has_real_track"):
-        print("Could not build the track outline, stopping.")
-        sys.exit(1)
+    if not geometry:
+        raise BuildFailed("Could not get the circuit geometry")
 
     saved = skipped = empty = 0
     for i in range(windows):
@@ -109,25 +119,30 @@ def build(session_key: int, pause: float = PAUSE):
         i for i in range(windows)
         if load_json(f"locations_{session_key}_{i * WINDOW_SECONDS}_{WINDOW_SECONDS}") is not None
     ]
-    if with_data:
-        real_duration = (max(with_data) + 1) * WINDOW_SECONDS
-        save_json(f"duration_{session_key}", {"duration": real_duration})
-        print(f"Race data ends after about {real_duration // 60} minutes")
+    if not with_data:
+        raise BuildFailed("OpenF1 has no location data for this race")
+    real_duration = (max(with_data) + 1) * WINDOW_SECONDS
+    save_json(f"duration_{session_key}", {"duration": real_duration})
+    print(f"Race data ends after about {real_duration // 60} minutes")
 
-    copy_to_data(session_key, f"track{session['circuit_key']}_{session['year']}")
+    copy_to_data(session_key, f"circuit_geometry_{session['circuit_key']}_{session['year']}")
     print(f"Done: {saved} windows downloaded, {skipped} already saved, {empty} with no data.")
 
 
 def copy_to_data(session_key: int, track_name: str):
     os.makedirs(DATA_DIR, exist_ok=True)
     names = [f"session_{session_key}", f"driverinfo_{session_key}", f"duration_{session_key}", f"positions_{session_key}", f"racestart_{session_key}", f"activity_{session_key}", track_name]
-    files = [os.path.join(CACHE_DIR, f"{n}.json") for n in names]
-    files += glob.glob(os.path.join(CACHE_DIR, f"locations_{session_key}_*.json"))
+    files = []
+    for n in names + [None]:
+        pattern = f"locations_{session_key}_*" if n is None else n
+        compressed = glob.glob(os.path.join(CACHE_DIR, f"{pattern}.json.gz"))
+        files += compressed
+        # an older plain .json file is only copied when there is no compressed version of it
+        files += [p for p in glob.glob(os.path.join(CACHE_DIR, f"{pattern}.json")) if p + ".gz" not in compressed]
     total = 0
     for path in files:
-        if os.path.exists(path):
-            shutil.copy2(path, DATA_DIR)
-            total += os.path.getsize(path)
+        shutil.copy2(path, DATA_DIR)
+        total += os.path.getsize(path)
     print(f"Copied {len(files)} files to {DATA_DIR}/ ({total / 1_000_000:.1f} MB)")
 
 
@@ -135,4 +150,11 @@ if __name__ == "__main__":
     if len(sys.argv) != 2:
         print("Usage: python -m scripts.build_race <session_key>")
         sys.exit(1)
-    build(int(sys.argv[1]))
+    try:
+        build(int(sys.argv[1]))
+    except OpenF1Unavailable as e:
+        print(f"{e}. Try again later (a live session may be in progress).")
+        sys.exit(1)
+    except BuildFailed as e:
+        print(f"Could not build this race: {e}")
+        sys.exit(1)

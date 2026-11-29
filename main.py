@@ -31,8 +31,7 @@ async def dashboard_view(session_key: int):
     try:
         return get_dashboard_html(session_key)
     except Exception as e:
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+        raise to_http_error(e)
 
 @app.get("/api/drivers/{session_key}")
 def drivers_endpoint(session_key: int):
@@ -56,17 +55,22 @@ def locations_enpoint(
 @app.get("/api/session/{session_key}")
 def session_endpoint(session_key: int):
     try:
-        session_data = load_session(session_key=session_key)
+        session = load_session(session_key=session_key)
 
         return {"duration": get_session_duration(session_key), 
                 "window": WINDOW_SECONDS,
                 "race_start":get_race_start(session_key, allow_api=False),
                 "active_until": get_driver_activity(session_key),
-                "session_start": session_data["date_start"],
+
+                # Session Information
+                "meeting_key": session.get("meeting_key"),
+                "meeting_name": session.get("meeting_name"),
+                "session_name": session.get("session_name"),
+                "circuit_short_name": session.get("circuit_short_name"),
+                "session_start": session.get("date_start"),
                 }
     except Exception as e:
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+        raise to_http_error(e)
         
         
 @app.get("/api/positions/{session_key}")
@@ -74,8 +78,7 @@ def positions_endpoint(session_key: int):
     try:
         return get_session_positions(session_key)
     except Exception as e:
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+        raise to_http_error(e)
 
 
 @app.get("/api/telemetry/{session_key}/{driver_number}")

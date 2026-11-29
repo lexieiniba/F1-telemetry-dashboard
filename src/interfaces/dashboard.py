@@ -42,13 +42,62 @@ def get_dashboard_html(session_key: int) -> str:
 
             </header>
 
+            <!-- Session Information Bar -->
+            <section class="mb-4 border border-slate-800 rounded-lg bg-[#0d0f12] px-4 py-3">
+
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+
+                    <!-- Grand Prix -->
+                    <div>
+                        <p class="text-[10px] text-slate-500 uppercase tracking-widest mb-1">
+                            Grand Prix
+                        </p>
+                        <p id="sessionGrandPrix" class="text-sm font-bold text-slate-200">
+                            Loading...
+                        </p>
+                    </div>
+
+                    <!-- Session Type -->
+                    <div>
+                        <p class="text-[10px] text-slate-500 uppercase tracking-widest mb-1">
+                            Session
+                        </p>
+                        <p id="sessionType" class="text-sm font-bold text-slate-200">
+                            Loading...
+                        </p>
+                    </div>
+
+                    <!-- Circuit -->
+                    <div>
+                        <p class="text-[10px] text-slate-500 uppercase tracking-widest mb-1">
+                            Circuit
+                        </p>
+                        <p id="sessionCircuit" class="text-sm font-bold text-slate-200">
+                            Loading...
+                        </p>
+                    </div>
+
+                    <!-- Date -->
+                    <div>
+                        <p class="text-[10px] text-slate-500 uppercase tracking-widest mb-1">
+                            Date
+                        </p>
+                        <p id="sessionDate" class="text-sm font-bold text-slate-200">
+                            Loading...
+                        </p>
+                    </div>
+
+                </div>
+
+            </section>
+
 
             <!-- Main Workspace -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
 
 
                 <!-- LEFT: Driver Leaderboard -->
-                <aside class="lg:col-span-1 min-w-0 border border-slate-800 rounded-lg bg-slate-900/30 p-3">
+                <aside class="lg:col-span-1 min-w-0 border border-slate-800 rounded-lg bg-[#0d0f12] p-3">
 
                     <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-800">
 
@@ -75,7 +124,7 @@ def get_dashboard_html(session_key: int) -> str:
 
 
                     <!-- Circuit Panel -->
-                    <main class="min-w-0 border border-slate-800 rounded-lg bg-slate-900/30 p-3 md:p-4">
+                    <main class="min-w-0 border border-slate-800 rounded-lg bg-[#0d0f12] p-3 md:p-4">
 
                         <div class="flex items-center justify-between mb-3">
 
@@ -97,7 +146,7 @@ def get_dashboard_html(session_key: int) -> str:
                                 id="trackCanvas"
                                 width="700"
                                 height="600"
-                                class="bg-slate-950 rounded border border-slate-800 max-w-full h-auto"
+                                class="rounded border border-slate-800 max-w-full h-auto"
                             ></canvas>
 
                         </div>

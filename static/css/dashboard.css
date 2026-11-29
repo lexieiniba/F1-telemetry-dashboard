@@ -1,3 +1,11 @@
+#trackCanvas {
+    background-color: #0d0f12;
+}
+
+#driverList {
+    background-color: #0d0f12;
+}
+
 button {
     background-color: #e10600;
     color: white;
@@ -11,3 +19,4 @@ button {
 button:hover {
     background-color: #c10c06;
 }
+
