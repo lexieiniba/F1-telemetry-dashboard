@@ -408,7 +408,7 @@ sessionLaps = lapsRes.ok
     topDriver?.driver_number ?? drivers[0]?.driver_number ?? null;
 
   if (selectedDriverNumber !== null) {
-    await loadDriverTelemetry(selectedDriverNumber);
+    loadDriverTelemetry(selectedDriverNumber);
   }
 
     
