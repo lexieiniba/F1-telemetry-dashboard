@@ -109,9 +109,15 @@ def main():
     # Build and validate every race before deleting anything.
     for session in sessions:
         session_key = session["session_key"]
+        try:
+            # Check if the complete race dataset already exists
+            validate_race(session_key, session)
+            print(f"Session({session_key}): already cached. Skipping build.")
 
-        build(session_key)
-        validate_race(session_key, session)
+        except RuntimeError:
+            # If data is missing or invalid, rebuild the race.
+            print(f"Session({session_key}: data is incomplete. Rebuilding.)")
+            build(session_key)
 
     # Cleanup only happens if every race passed validation.
     cleanup_old_races(session_keys)

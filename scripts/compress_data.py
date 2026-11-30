@@ -1,4 +1,4 @@
-"""One-off: compress the plain .json files in data/ into .json.gz.
+"""Compress the plain .json files in data/ into .json.gz.
 Each file is checked after compressing, and only then is the plain file removed.
 """
 import gzip
