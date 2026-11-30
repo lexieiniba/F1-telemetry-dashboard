@@ -10,14 +10,13 @@ from src.lib.cache import load_json, save_json
 from datetime import timedelta
 
 
-
-
 OPENF1_BASE = "https://api.openf1.org/v1"
 
 HEADERS = {'User-Agent': 'Mozilla/5.0'}
 
 
 FETCH_TIMEOUT = 15 # seconds to wait for OpenF1
+WINDOW_SECONDS = 120
 
 class OpenF1Unavailable(Exception):
     # OpenF1 cannot be used right now: locked during a live session (401), rate limited (429),
@@ -53,10 +52,6 @@ def fetch_json(url: str, timeout: int = FETCH_TIMEOUT):
         raise OpenF1Unavailable(f"Could not reach OpenF1: {e}") from e
 
 
-
-
-def load_season_sessions(season: int):
-    return load_json(f"sessions_{season}") or []
 
 def get_available_sessions(season: int | None = None):
     if season is None:
@@ -360,28 +355,6 @@ def get_session_intervals(session_key: int):
     return intervals
 
 
-def get_starting_grid(session_key: int):
-    cache_name = f"starting_grid_{session_key}"
-    cached = load_json(cache_name)
-    if cached:
-        return cached
-
-    url = f"{OPENF1_BASE}/starting_grid?session_key={session_key}"
-    raw = fetch_json(url)
-
-    grid = [
-        {
-            "driver_number": row.get("driver_number"),
-            "position": row.get("position"),
-        }
-        for row in raw
-        if row.get("driver_number") is not None
-    ]
-
-    if grid:
-        save_json(cache_name, grid)
-
-    return grid
 
 
 def get_race_start(session_key: int, allow_api: bool = True) -> float:
@@ -453,7 +426,6 @@ def get_driver_activity(session_key: int):
     # The saved result of build_driver_activity, or an empty dict if there is none
     return load_json(f"activity_{session_key}") or {}
 
-WINDOW_SECONDS = 120
 def get_session_duration(session_key: int):
     saved = load_json(f"duration_{session_key}")
     if saved:

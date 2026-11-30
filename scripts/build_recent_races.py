@@ -1,4 +1,3 @@
-
 """Build and validate the five newest completed races before cleaning old data."""
 
 import glob

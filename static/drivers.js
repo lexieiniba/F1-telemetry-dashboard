@@ -241,21 +241,6 @@ function renderDriverList() {
 
     code.append(firstName, lastName);
 
-    // Current tyre compound
-const tyre = getDriverTyre(d.driver_number, playTime);
-const compound = tyre?.compound || '';
-
-const tyreLabel = document.createElement('span');
-tyreLabel.className =
-  'text-[9px] font-bold rounded px-1.5 py-1 flex-shrink-0';
-
-const tyreStyles = {
-  SOFT: 'text-red-400 bg-red-400/10',
-  MEDIUM: 'text-yellow-400 bg-yellow-400/10',
-  HARD: 'text-slate-200 bg-slate-400/10',
-  INTERMEDIATE: 'text-green-400 bg-green-400/10',
-  WET: 'text-blue-400 bg-blue-400/10',
-};
 
 const team = document.createElement('span');
 team.className = 'text-slate-500 text-xs truncate ml-auto';
