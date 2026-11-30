@@ -762,7 +762,7 @@ function renderTelemetry(t) {
     `${driver.full_name || driver.acronym} · ${driver.team}`;
 
   const grid = document.createElement('div');
-  grid.className = 'grid grid-cols-3 sm:grid-cols-6 gap-2';
+  grid.className = 'grid grid-cols-3 sm:grid-cols-5 gap-2';
 
   const metrics = [
     {
@@ -787,10 +787,6 @@ function renderTelemetry(t) {
         ? '—'
         : Math.round(Number(sample.RPM)).toLocaleString()
     },
-    {
-      label: 'DRS',
-      value: sample.drs ?? '—'
-    }
   ];
 
   for (const metric of metrics) {
