@@ -44,7 +44,7 @@ def get_dashboard_html(session_key: int) -> str:
             <!-- Session Information Bar -->
             <section class="mb-4 border border-slate-800 rounded-lg bg-[#0d0f12] px-4 py-3">
 
-                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
 
                     <!-- Grand Prix -->
                     <div>
@@ -92,11 +92,11 @@ def get_dashboard_html(session_key: int) -> str:
 
 
             <!-- Main Workspace -->
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
 
 
                 <!-- LEFT: Driver Leaderboard -->
-                <aside class="lg:col-span-1 min-w-0 border border-slate-800 rounded-lg bg-[#0d0f12] p-3">
+                <aside id="leaderboardPanel" class="lg:col-span-1 min-w-0 border border-slate-800 rounded-lg bg-[#0d0f12] p-3">
 
                     <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-800">
 
@@ -119,11 +119,11 @@ def get_dashboard_html(session_key: int) -> str:
 
 
                 <!-- RIGHT: Circuit and Driver Information -->
-                <div class="lg:col-span-2 min-w-0 flex flex-col gap-4">
+                <div id="rightColumn" class="lg:col-span-2 min-w-0 flex flex-col gap-4">
 
 
                     <!-- Circuit Panel -->
-                    <main class="min-w-0 border border-slate-800 rounded-lg bg-[#0d0f12] p-3 md:p-4">
+                    <main class="min-w-0 shrink-0 border border-slate-800 rounded-lg bg-[#0d0f12] p-3 md:p-4">
 
                         <div class="flex items-center justify-between mb-3">
 
@@ -202,9 +202,8 @@ def get_dashboard_html(session_key: int) -> str:
 
 
                     <!-- Selected Driver Telemetry Panel -->
-                    <section class="min-w-0 border border-slate-800 rounded-lg bg-slate-900/30 p-4">
-
-                        <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-800">
+                    <section id="telemetryPanel" class="min-w-0 flex-1 min-h-[400px] border border-slate-800 rounded-lg bg-slate-900/30 p-4">
+                        <div class="flex items-center justify-between mb-2 pb-1 border-b border-slate-800">
 
                             <h2 class="text-xs font-bold text-slate-300 uppercase tracking-wider">
                                 Driver Telemetry

@@ -1,12 +1,14 @@
 from fastapi import FastAPI, HTTPException, Request, Query
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from src.f1_data import  get_available_sessions, get_session_drivers, get_driver_locations_window, get_session_duration, WINDOW_SECONDS, get_session_positions, get_race_start, get_driver_activity, OpenF1Unavailable, DataNotFound, load_driver_telemetry, load_session, get_circuit_geometry, get_session_results, get_session_stints, get_session_laps, get_session_intervals
+from fastapi.middleware.gzip import GZipMiddleware
+from src.f1_data import  get_available_sessions, get_session_drivers, get_driver_locations_window, get_session_duration, WINDOW_SECONDS, get_session_positions, get_race_start, get_driver_activity, OpenF1Unavailable, DataNotFound, get_driver_telemetry, load_session, get_circuit_geometry, get_session_results, get_session_stints, get_session_laps, get_session_intervals
 from src.interfaces.race_selection import get_races_html
 from src.interfaces.dashboard import get_dashboard_html
 import traceback
 
 app = FastAPI(title="F1 Telemetry Dashboard")
+app.add_middleware(GZipMiddleware, minimum_size=1000)   # compress large JSON responses on the way to the browser
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 def to_http_error(e: Exception) -> HTTPException:
@@ -112,8 +114,8 @@ def intervals_endpoint(session_key: int):
 @app.get("/api/telemetry/{session_key}/{driver_number}")
 def telemetry_endpoint(session_key: int, driver_number: int):
     try:
-        telemetry = load_driver_telemetry(session_key, driver_number)
-        return telemetry.to_dict(orient="records")
+        telemetry = get_driver_telemetry(session_key, driver_number)
+        return get_driver_telemetry(session_key, driver_number)
     except Exception as e:
         raise to_http_error(e)
 

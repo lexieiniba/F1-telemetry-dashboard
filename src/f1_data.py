@@ -7,6 +7,8 @@ import pandas as pd
 from src.lib.settings import setup_cache
 from src.lib.season import get_season
 from src.lib.cache import load_json, save_json
+from datetime import timedelta
+
 
 setup_cache()
 
@@ -32,11 +34,11 @@ class DataNotFound(ValueError):
     pass
 
 
-def fetch_json(url: str):
+def fetch_json(url: str, timeout: int = FETCH_TIMEOUT):
     # Ask OpenF1 for a URL and return the parsed JSON
     req = Request(url, headers=HEADERS)
     try:
-        with urlopen(req, timeout=FETCH_TIMEOUT) as response:
+        with urlopen(req, timeout=timeout) as response:
             return json.loads(response.read().decode('utf-8'))
     except HTTPError as e:
         if e.code == 401:
@@ -447,9 +449,10 @@ def get_driver_locations_window(session_key: int, offset: int = 0, duration: int
         save_json(cache_name, result)
     return result
 
+
 def load_driver_telemetry(session_key: int, driver_number: int = 1) -> pd.DataFrame:
     url = f"{OPENF1_BASE}/car_data?session_key={session_key}&driver_number={driver_number}"
-    raw_data = fetch_json(url)
+    raw_data = fetch_json(url, timeout=TELEMETRY_TIMEOUT)
         
     df = pd.DataFrame(raw_data)
     
@@ -462,8 +465,55 @@ def load_driver_telemetry(session_key: int, driver_number: int = 1) -> pd.DataFr
             'rpm': 'RPM',
             'date': 'Time'
         })
-        
     return df
+
+TELEMETRY_STEP = 2       # keep every 2nd sample (about two per second)
+TELEMETRY_TIMEOUT = 60   # a whole race for one driver is a big response, so wait longer than usual
+TELEMETRY_FIELDS = ("Speed", "Throttle", "Brake", "Gear", "RPM", "drs")
+
+
+def _compact_telemetry(df: pd.DataFrame, start: pd.Timestamp):
+    # Columns instead of one record per sample, and time as small differences in milliseconds.
+    df = df.iloc[::TELEMETRY_STEP]
+    times = [round((pd.Timestamp(t) - start).total_seconds() * 1000) for t in df["Time"]]
+    data = {"dt": [times[0]] + [b - a for a, b in zip(times, times[1:])]}   # first value is the offset from the start
+    for field in TELEMETRY_FIELDS:
+        if field in df:
+            data[field] = df[field].astype(object).where(df[field].notna(), None).tolist()   # NaN is not valid JSON
+        else:
+            data[field] = [None] * len(times)
+    return data
+
+
+def _expand_telemetry(data, start: pd.Timestamp):
+    # Turn the compact form back into records, the same shape the page has always received.
+    base = start.to_pydatetime()
+    records = []
+    t = 0
+    for i, delta in enumerate(data["dt"]):
+        t += delta
+        record = {"Time": (base + timedelta(milliseconds=t)).isoformat()}
+        for field in TELEMETRY_FIELDS:
+            record[field] = data[field][i]
+        records.append(record)
+    return records
+
+
+def get_driver_telemetry(session_key: int, driver_number: int):
+    # One driver's telemetry for the whole session, as a list of records.
+    # It is saved in compact form the first time, and read from the saved file after that.
+    session = load_session(session_key=session_key)
+    start = pd.Timestamp(session["date_start"])
+
+    cache_name = f"telemetry_{session_key}_{driver_number}"
+    saved = load_json(cache_name)
+    if saved is None:
+        df = load_driver_telemetry(session_key, driver_number)
+        if df.empty:
+            return []
+        saved = _compact_telemetry(df, start)
+        save_json(cache_name, saved)
+    return _expand_telemetry(saved, start)
 
 def get_circuit_geometry(session_key: int):
     session = load_session(session_key=session_key)

@@ -17,10 +17,15 @@ from src.f1_data import (
     build_driver_activity,
     get_circuit_geometry,
     get_driver_locations_window,
+    get_driver_telemetry,
     get_session_drivers,
     get_session_duration,
     get_race_start,
+    get_session_intervals,
+    get_session_laps,
     get_session_positions,
+    get_session_results,
+    get_session_stints,
     load_session,
 )
 from src.lib.cache import DATA_DIR, load_json, save_json
@@ -91,6 +96,12 @@ def build(session_key: int, pause: float = PAUSE):
     if not geometry:
         raise BuildFailed("Could not get the circuit geometry")
 
+    for label, fetch in (("Results", get_session_results), ("Tyre stints", get_session_stints),
+                         ("Laps", get_session_laps), ("Gaps", get_session_intervals)):
+        print(f"{label}...")
+        call_api(label.lower(), fetch, session_key)
+        time.sleep(pause)
+
     saved = skipped = empty = 0
     for i in range(windows):
         offset = i * WINDOW_SECONDS
@@ -105,6 +116,15 @@ def build(session_key: int, pause: float = PAUSE):
         else:
             empty += 1
         print(f"  window {i + 1}/{windows} {'saved' if result else 'no data'}")
+        time.sleep(pause)
+
+    drivers = load_json(f"driverinfo_{session_key}") or []
+    print(f"Telemetry for {len(drivers)} drivers...")
+    for n, driver in enumerate(drivers, 1):
+        if load_json(f"telemetry_{session_key}_{driver['driver_number']}") is not None:
+            continue    # already saved
+        call_api(f"telemetry {driver['acronym']}", get_driver_telemetry, session_key, driver["driver_number"])
+        print(f"  {n}/{len(drivers)} {driver['acronym']}")
         time.sleep(pause)
 
     activity = build_driver_activity(session_key)
@@ -131,10 +151,9 @@ def build(session_key: int, pause: float = PAUSE):
 
 def copy_to_data(session_key: int, track_name: str):
     os.makedirs(DATA_DIR, exist_ok=True)
-    names = [f"session_{session_key}", f"driverinfo_{session_key}", f"duration_{session_key}", f"positions_{session_key}", f"racestart_{session_key}", f"activity_{session_key}", track_name]
+    names = [f"session_{session_key}", f"driverinfo_{session_key}", f"duration_{session_key}", f"positions_{session_key}", f"racestart_{session_key}", f"activity_{session_key}", f"results_{session_key}", f"stints_{session_key}", f"laps_{session_key}", f"intervals_{session_key}", track_name]
     files = []
-    for n in names + [None]:
-        pattern = f"locations_{session_key}_*" if n is None else n
+    for pattern in names + [f"locations_{session_key}_*", f"telemetry_{session_key}_*"]:
         compressed = glob.glob(os.path.join(CACHE_DIR, f"{pattern}.json.gz"))
         files += compressed
         # an older plain .json file is only copied when there is no compressed version of it

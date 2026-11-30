@@ -564,8 +564,8 @@ function telemetryAt(samples, t) {
 
 function createSpeedChart(samples, currentTime) {
   const width = 640;
-  const height = 160;
-  const padding = 30;
+  const height = 48;
+  const padding = 10;
   const chartWidth = width - padding * 2;
   const chartHeight = height - padding * 2;
 
@@ -599,6 +599,7 @@ function createSpeedChart(samples, currentTime) {
     line.setAttribute('stroke-dasharray', '3 5');
 
     svg.appendChild(line);
+
   }
 
   if (visibleSamples.length < 2 || endTime <= startTime) {
@@ -630,27 +631,14 @@ function createSpeedChart(samples, currentTime) {
 
   svg.appendChild(path);
 
-  // Current playback position.
-  const marker = document.createElementNS(svgNS, 'line');
-  marker.setAttribute('x1', width - padding);
-  marker.setAttribute('x2', width - padding);
-  marker.setAttribute('y1', padding);
-  marker.setAttribute('y2', height - padding);
-  marker.setAttribute('stroke', '#f8fafc');
-  marker.setAttribute('stroke-width', '1');
-  marker.setAttribute('stroke-dasharray', '3 3');
-  marker.setAttribute('opacity', '0.6');
-
-  svg.appendChild(marker);
-
   return svg;
 }
 
 
 function createInputChart(samples, currentTime, field, color) {
   const width = 640;
-  const height = 120;
-  const padding = 30;
+  const height = 38;
+  const padding = 8;
   const chartWidth = width - padding * 2;
   const chartHeight = height - padding * 2;
 
@@ -775,12 +763,12 @@ function renderTelemetry(t) {
   telemetryStatsEl.replaceChildren();
 
   const heading = document.createElement('div');
-  heading.className = 'text-sm font-bold text-white mb-3';
+  heading.className = 'text-xs font-bold text-white mb-2';
   heading.textContent =
     `${driver.full_name || driver.acronym} · ${driver.team}`;
 
   const grid = document.createElement('div');
-  grid.className = 'grid grid-cols-2 sm:grid-cols-3 gap-3';
+  grid.className = 'grid grid-cols-3 sm:grid-cols-6 gap-2';
 
   const metrics = [
     {
@@ -813,77 +801,97 @@ function renderTelemetry(t) {
 
   for (const metric of metrics) {
     const card = document.createElement('div');
-    card.className = 'bg-slate-800 rounded-lg p-3';
+    card.className = 'bg-slate-800 rounded-lg p-2 min-w-0';
 
     const label = document.createElement('div');
     label.className =
-      'text-xs text-slate-400 uppercase tracking-wider';
+      'text-[9px] text-slate-400 uppercase tracking-wider';
     label.textContent = metric.label;
 
     const value = document.createElement('div');
-    value.className = 'text-xl font-bold text-white mt-1';
+    value.className = 'text-base font-bold text-white mt-0.5';
     value.textContent = metric.value;
 
     card.append(label, value);
     grid.appendChild(card);
   }
 
+    // Speed chart
   const chartSection = document.createElement('div');
-  chartSection.className = 'mt-5';
+  chartSection.className = 'mt-2';
+
   const chartHeading = document.createElement('div');
   chartHeading.className =
-  'text-xs font-bold text-slate-300 uppercase tracking-wider mb-2';
-  chartHeading.textContent = 'Speed · Last 30 Seconds';
+    'flex items-center justify-between border-b border-slate-800 pb-1 mb-1';
+
+  chartHeading.innerHTML = `
+    <span class="text-xs font-bold text-white uppercase tracking-widest">
+      Speed
+    </span>
+    <span class="text-xs text-slate-500">km/h · Last 30 seconds</span>
+  `;
 
   const speedChart = createSpeedChart(samples, t);
-  
   chartSection.append(chartHeading, speedChart);
 
   // Throttle chart
   const throttleSection = document.createElement('div');
-  throttleSection.className = "mt-4";
+  throttleSection.className = 'mt-2';
 
   const throttleHeading = document.createElement('div');
-  throttleHeading.className = 
-    'text-xs font-bold text-slate-300 uppercase tracking-wider mb-2';
-  throttleHeading.textcontent = 'Throttle';
+  throttleHeading.className =
+    'flex items-center justify-between border-b border-slate-800 pb-1 mb-1';
+
+  throttleHeading.innerHTML = `
+    <span class="text-xs font-bold text-white uppercase tracking-widest">
+      Throttle
+    </span>
+    <span class="text-xs text-slate-500">%</span>
+  `;
 
   const throttleChart = createInputChart(
-    samples, 
+    samples,
     t,
     'Throttle',
     '#22c55e'
   );
-  
+
   throttleSection.append(throttleHeading, throttleChart);
 
   // Brake chart
   const brakeSection = document.createElement('div');
-  brakeSection.className = 'mt-4';
+  brakeSection.className = 'mt-2';
 
   const brakeHeading = document.createElement('div');
-  brakeHeading.className = 
-    'text-xs font-bold text-slate-300 uppercase tracking-wider mb-2';
-  brakeHeading.textcontent = 'Brake';
+  brakeHeading.className =
+    'flex items-center justify-between border-b border-slate-800 pb-1 mb-1';
+
+  brakeHeading.innerHTML = `
+    <span class="text-xs font-bold text-white uppercase tracking-widest">
+      Brake
+    </span>
+    <span class="text-xs text-slate-500">ON / OFF</span>
+  `;
 
   const brakeChart = createInputChart(
-  samples.map(sample => ({
-    ...sample,
-    Brake: Number(sample.Brake) > 0 ? 100 : 0
-  })),
-  t,
-  'Brake',
-  '#ef4444'
-);
+    samples.map(sample => ({
+      ...sample,
+      Brake: Number(sample.Brake) > 0 ? 100 : 0
+    })),
+    t,
+    'Brake',
+    '#ef4444'
+  );
 
   brakeSection.append(brakeHeading, brakeChart);
+
   telemetryStatsEl.append(
     heading,
     grid,
     chartSection,
     throttleSection,
     brakeSection
-);
+  );
 }
 
 slider.addEventListener('input', () => showTime(parseFloat(slider.value)));
@@ -1219,5 +1227,28 @@ async function init() {
   playTime = startTime();
   slider.value = playTime;
   showTime(playTime);
+
+  requestAnimationFrame(fitDashboardColumns);
 }
 init();
+
+// Match the right column height to the leaderboard
+function fitDashboardColumns() {
+    const leaderboard = document.getElementById('leaderboardPanel');
+    const rightColumn = document.getElementById('rightColumn');
+
+    if (!leaderboard || !rightColumn) return;
+
+    if (window.innerWidth < 1024) {
+        rightColumn.style.height = '';
+        return;
+    }
+
+    // Give the leaderboard a little extra breathing room.
+    const extraSpace = 32;
+
+    rightColumn.style.height =
+        `${leaderboard.offsetHeight + extraSpace}px`;
+}
+
+window.addEventListener('resize', fitDashboardColumns);
