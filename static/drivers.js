@@ -92,6 +92,9 @@ async function loadCircuitGeometry() {
 
 }
 
+// Maximum time between samples before considering the location data unreliable
+const MAX_LOCATION_GAP = 3;
+
 // Find where a driver is at time t.
 // `points` is a list of {t, x, y} sorted by time. If t falls between two samples,
 // blend between them (linear interpolation) so movement looks smooth.
@@ -111,6 +114,12 @@ function positionAt(points, t) {
   }
   const a = points[lo];
   const b = points[hi];
+
+   // Don't estimate positions when the samples are too far apart.
+  if (b.t - a.t > MAX_LOCATION_GAP) {
+    return a;
+  }
+
   const f = (t - a.t) / ((b.t - a.t) || 1); // 0 = at a, 1 = at b
   return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
 }
