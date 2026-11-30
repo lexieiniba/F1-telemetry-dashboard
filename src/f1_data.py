@@ -5,13 +5,11 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 import json
 import pandas as pd
-from src.lib.settings import setup_cache
 from src.lib.season import get_season
 from src.lib.cache import load_json, save_json
 from datetime import timedelta
 
 
-setup_cache()
 
 
 OPENF1_BASE = "https://api.openf1.org/v1"

@@ -43,7 +43,7 @@ def drivers_endpoint(session_key: int):
         raise to_http_error(e)
 
 @app.get("/api/locations/{session_key}")
-def locations_enpoint(
+def locations_endpoint(
     session_key: int,
     offset: int = Query(0, ge=0, le=21600),               # seconds after the session start, up to 6 hours
     duration: int = Query(WINDOW_SECONDS, ge=1, le=300),  # length of the chunk, up to 5 minutes
@@ -115,7 +115,7 @@ def intervals_endpoint(session_key: int):
 def telemetry_endpoint(session_key: int, driver_number: int):
     try:
         telemetry = get_driver_telemetry(session_key, driver_number)
-        return get_driver_telemetry(session_key, driver_number)
+        return telemetry
     except Exception as e:
         raise to_http_error(e)
 
