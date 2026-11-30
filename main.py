@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException, Request, Query
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.gzip import GZipMiddleware
-from src.f1_data import  get_available_sessions, get_session_drivers, get_driver_locations_window, get_session_duration, WINDOW_SECONDS, get_session_positions, get_race_start, get_driver_activity, OpenF1Unavailable, DataNotFound, get_driver_telemetry, load_session, get_circuit_geometry, get_session_results, get_session_stints, get_session_laps, get_session_intervals
+from src.f1_data import  get_bundled_sessions, get_session_drivers, get_driver_locations_window, get_session_duration, WINDOW_SECONDS, get_session_positions, get_race_start, get_driver_activity, OpenF1Unavailable, DataNotFound, get_driver_telemetry, load_session, get_circuit_geometry, get_session_results, get_session_stints, get_session_laps, get_session_intervals
 from src.interfaces.race_selection import get_races_html
 from src.interfaces.dashboard import get_dashboard_html
 import traceback
@@ -25,7 +25,7 @@ def to_http_error(e: Exception) -> HTTPException:
 
 @app.get("/", response_class=HTMLResponse)
 def list_races():
-    sessions = get_available_sessions()
+    sessions = get_bundled_sessions()
     return get_races_html(sessions)
 
 @app.get("/dashboard/{session_key}", response_class=HTMLResponse)

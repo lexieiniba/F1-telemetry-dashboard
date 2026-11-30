@@ -1,3 +1,4 @@
+import os
 import math
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
@@ -63,15 +64,71 @@ def get_available_sessions(season: int | None = None):
     if season is None:
         season = get_season()
 
-    url = f"https://api.openf1.org/v1/sessions?year={season}&session_name=Race"
+    cache_name = f"sessions_{season}"
+    url = f"{OPENF1_BASE}/sessions?year={season}&session_name=Race"
 
     try:
         sessions = fetch_json(url)
+
         if sessions:
-            save_json(f"sessions_{season}", sessions)
-            return sessions
+            save_json(cache_name, sessions)
+        else:
+            sessions = load_json(cache_name) or []
+
+    except OpenF1Unavailable:
+        sessions = load_json(cache_name) or []
+
     except Exception as e:
-        return load_json(f"sessions_{season}") or []
+        print(f"Could not refresh race sessions: {e}")
+        sessions = load_json(cache_name) or []
+
+    now = pd.Timestamp.now(tz="UTC")
+    completed_races = []
+
+    for session in sessions:
+        date_end = session.get("date_end")
+
+        if not date_end:
+            continue
+
+        try:
+            end_time = pd.Timestamp(date_end)
+
+            if end_time.tzinfo is None:
+                end_time = end_time.tz_localize("UTC")
+
+            if end_time < now:
+                completed_races.append(session)
+
+        except (ValueError, TypeError):
+            continue
+
+    completed_races.sort(
+        key=lambda session: session.get("date_start", ""),
+        reverse=True
+    )
+
+    return completed_races[:5]
+
+
+def get_bundled_sessions():
+    sessions = []
+
+    for filename in os.listdir("data"):
+        if filename.startswith("session_") and filename.endswith(".json.gz"):
+            session_key = filename.removeprefix("session_").removesuffix(".json.gz")
+
+            session = load_json(f"session_{session_key}")
+
+            if session:
+                sessions.append(session)
+
+    sessions.sort(
+        key=lambda session: session.get("date_start", ""),
+        reverse=True
+    )
+
+    return sessions[:5]
 
 def load_session(grand_prix: str | int = None, session_type: str = None, year: int = None, session_key: int = None):
     # Look up a session either by session_key, or by country + session type + year
@@ -114,6 +171,7 @@ def load_session(grand_prix: str | int = None, session_type: str = None, year: i
     if session_key is not None:
         save_json(f"session_{session_key}", data[0])
     return session
+
 
 
 def get_session_drivers(session_key: int):

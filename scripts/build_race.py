@@ -7,6 +7,7 @@ import os
 import shutil
 import sys
 import time
+import re
 from urllib.error import HTTPError
 
 
@@ -77,8 +78,30 @@ def build(session_key: int, pause: float = PAUSE):
     print(f"{session['country_name']} {session['year']}: {duration // 60} minutes, {windows} windows")
 
     print("Drivers...")
-    call_api("drivers", get_session_drivers, session_key)
+    drivers = call_api("drivers", get_session_drivers, session_key)
     time.sleep(pause)
+
+    print("Driver telemetry...")
+    for driver in drivers or []:
+        driver_number = driver.get("driver_number")
+
+        if driver_number is None:
+            continue
+
+        print(f"  Downloading telemetry for driver {driver_number}...")
+        telemetry = call_api(
+            f"telemetry for driver {driver_number}",
+            get_driver_telemetry,
+            session_key,
+            int(driver_number)
+        )
+
+        if not telemetry:
+            raise BuildFailed(
+                f"Missing telemetry for driver {driver_number}. "
+                "The race was not copied to data."
+            )
+        time.sleep(pause)
 
     print("Positions...")
     positions = call_api("positions", get_session_positions, session_key)
@@ -118,14 +141,6 @@ def build(session_key: int, pause: float = PAUSE):
         print(f"  window {i + 1}/{windows} {'saved' if result else 'no data'}")
         time.sleep(pause)
 
-    drivers = load_json(f"driverinfo_{session_key}") or []
-    print(f"Telemetry for {len(drivers)} drivers...")
-    for n, driver in enumerate(drivers, 1):
-        if load_json(f"telemetry_{session_key}_{driver['driver_number']}") is not None:
-            continue    # already saved
-        call_api(f"telemetry {driver['acronym']}", get_driver_telemetry, session_key, driver["driver_number"])
-        print(f"  {n}/{len(drivers)} {driver['acronym']}")
-        time.sleep(pause)
 
     activity = build_driver_activity(session_key)
     names = {str(d["driver_number"]): d["acronym"] for d in (load_json(f"driverinfo_{session_key}") or [])}
@@ -145,9 +160,9 @@ def build(session_key: int, pause: float = PAUSE):
     save_json(f"duration_{session_key}", {"duration": real_duration})
     print(f"Race data ends after about {real_duration // 60} minutes")
 
-    copy_to_data(session_key, f"circuit_geometry_{session['circuit_key']}_{session['year']}")
     print(f"Done: {saved} windows downloaded, {skipped} already saved, {empty} with no data.")
-
+    track_name = f"circuit_geometry_{session['circuit_key']}_{session['year']}"
+    copy_to_data(session_key, track_name)
 
 def copy_to_data(session_key: int, track_name: str):
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -163,6 +178,44 @@ def copy_to_data(session_key: int, track_name: str):
         shutil.copy2(path, DATA_DIR)
         total += os.path.getsize(path)
     print(f"Copied {len(files)} files to {DATA_DIR}/ ({total / 1_000_000:.1f} MB)")
+
+
+def cleanup_old_races(keep_session_keys):
+    """
+    Remove data files belonging to races outside the keep list.
+    Shared circuit geometry files are preserved.
+    """
+    keep = {str(key) for key in keep_session_keys}
+
+    session_file_pattern = re.compile(
+        r"^(?:session|activity|duration|driverinfo|positions|racestart|"
+        r"results|stints|laps|intervals)_(\d+)\.json(?:\.gz)?$"
+    )
+
+    collection_pattern = re.compile(
+        r"^(?:locations|telemetry)_(\d+)_"
+    )
+
+    removed = []
+
+    for filename in os.listdir(DATA_DIR):
+        session_key = None
+
+        match = session_file_pattern.match(filename)
+        if match:
+            session_key = match.group(1)
+        else:
+            match = collection_pattern.match(filename)
+            if match:
+                session_key = match.group(1)
+
+        if session_key is not None and session_key not in keep:
+            path = os.path.join(DATA_DIR, filename)
+            os.remove(path)
+            removed.append(filename)
+
+    print(f"Removed {len(removed)} files belonging to old races.")
+
 
 
 if __name__ == "__main__":
