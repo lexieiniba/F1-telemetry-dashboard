@@ -5,7 +5,9 @@ An interactive Formula 1 race telemetry web application that allows users to exp
 Race data is processed and stored locally in compressed datasets, allowing users to explore historical sessions without relying on runtime API requests
 
 
-![F1 Telemetry Dashboard](images/dashboard.png)
+[View the F1 Telemetry Dashboard](https://f1-telemetry-dashboard-phi.vercel.app/)
+
+![F1 Telemetry Dashboard](images/F1%20Telemetry%20Dashboard.png)
 
 # Setup
 
