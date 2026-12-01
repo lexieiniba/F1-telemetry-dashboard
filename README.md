@@ -8,18 +8,6 @@ Race data is processed and stored locally in compressed datasets, so historical 
 
 ![F1 Telemetry Dashboard](images/F1%20Telemetry%20Dashboard.png)
 
-## Table of Contents
-
-- [Features](#features)
-- [Getting Started](#getting-started)
-- [Building Race Data](#building-race-data)
-- [Architecture](#architecture)
-- [Technology Stack](#technology-stack)
-- [API Endpoints](#api-endpoints)
-- [Project Structure](#project-structure)
-- [Data and Performance](#data-and-performance)
-- [Automation](#automation)
-
 ## Features
 
 - **Race replay visualization:** Watch historical races unfold with animated driver positions on circuit maps. Drivers appear as team-colored dots on the circuit outline. Cars that never started, or have stopped for good, are hidden.
