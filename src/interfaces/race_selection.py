@@ -58,7 +58,7 @@ def get_races_html(sessions: list) -> str:
                     </span>
 
                     <span class="text-xs text-white group-hover:text-[#E10600] transition-colors">
-                        View Telemetry &rarr;
+                        View Telemetry
                     </span>
 
                 </div>

@@ -36,7 +36,7 @@ def get_dashboard_html(session_key: int) -> str:
                     href="/"
                     class="text-xs text-white hover:underline"
                 >
-                    &larr; Back to Sessions
+                    Back to Sessions
                 </a>
 
             </header>

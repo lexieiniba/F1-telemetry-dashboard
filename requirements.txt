@@ -1,4 +1,4 @@
 pandas
-numpy
 uvicorn
 fastapi
+numpy

@@ -6,9 +6,8 @@ from urllib.parse import quote
 import json
 import pandas as pd
 from src.lib.season import get_season
-from src.lib.cache import load_json, save_json
+from src.lib.cache import load_json, save_json, DATA_DIR
 from datetime import timedelta
-
 
 OPENF1_BASE = "https://api.openf1.org/v1"
 
@@ -107,7 +106,7 @@ def get_available_sessions(season: int | None = None):
 def get_bundled_sessions():
     sessions = []
 
-    for filename in os.listdir("data"):
+    for filename in os.listdir(DATA_DIR):
         if filename.startswith("session_") and filename.endswith(".json.gz"):
             session_key = filename.removeprefix("session_").removesuffix(".json.gz")
 

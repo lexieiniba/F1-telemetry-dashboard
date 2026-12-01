@@ -6,10 +6,12 @@ from src.f1_data import  get_bundled_sessions, get_session_drivers, get_driver_l
 from src.interfaces.race_selection import get_races_html
 from src.interfaces.dashboard import get_dashboard_html
 import traceback
+from pathlib import Path
 
 app = FastAPI(title="F1 Telemetry Dashboard")
 app.add_middleware(GZipMiddleware, minimum_size=1000)   # compress large JSON responses on the way to the browser
-app.mount("/static", StaticFiles(directory="static"), name="static")
+BASE_DIR = Path(__file__).resolve().parent
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 def to_http_error(e: Exception) -> HTTPException:
     # The details stay in the server log. The browser only gets a short, safe message.
